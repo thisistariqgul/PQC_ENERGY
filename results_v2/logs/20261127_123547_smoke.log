@@ -1,0 +1,16 @@
+2026-11-27 12:35:47,891 INFO Inventory saved E:\pqc_energy\results_v2\logs\20261127_123547_smoke_inventory.json
+2026-11-27 12:35:47,891 INFO OpenSSL: OpenSSL 4.0.2 25 Aug 2026 (Library: OpenSSL 4.0.2 25 Aug 2026)
+2026-11-27 12:35:47,891 INFO Measuring idle baseline for 1.0s ...
+2026-11-27 12:35:49,055 INFO Power source: CPU estimate (Intel(R) Core(TM) i9-14900, 65W TDP x utilization) method=software_estimate_tdp_x_util idle=2.332948342893452
+2026-11-27 12:35:49,056 INFO Targets: 3
+2026-11-27 12:35:49,164 INFO warmup ECDSA-P-256 key_generation batch 1
+2026-11-27 12:35:49,222 INFO done ECDSA-P-256 key_generation batch 1/2 time=0.05512579999049194 energy=0.20662599956331126
+2026-11-27 12:35:49,279 INFO done ECDSA-P-256 key_generation batch 2/2 time=0.055975600000238046 energy=0.6583849801995204
+2026-11-27 12:35:49,348 INFO warmup ECDSA-P-256 signing batch 1
+2026-11-27 12:35:49,378 INFO done ECDSA-P-256 signing batch 1/2 time=0.028607699990971014 energy=0.34525383296717677
+2026-11-27 12:35:49,408 INFO done ECDSA-P-256 signing batch 2/2 time=0.02934329997515306 energy=0.40165464879779517
+2026-11-27 12:35:49,473 INFO warmup ECDSA-P-256 verification batch 1
+2026-11-27 12:35:49,498 INFO done ECDSA-P-256 verification batch 1/2 time=0.02404649998061359 energy=0.25946649157818186
+2026-11-27 12:35:49,523 INFO done ECDSA-P-256 verification batch 2/2 time=0.023748100007651374 energy=0.31202434265916723
+2026-11-27 12:35:49,534 INFO Raw: E:\pqc_energy\results_v2\raw\CSE-MTECHLAB-06_20261127_123547_smoke.csv
+2026-11-27 12:35:49,534 INFO Processed: E:\pqc_energy\results_v2\processed\CSE-MTECHLAB-06_20261127_123547_smoke_summary.csv

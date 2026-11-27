@@ -1,0 +1,16 @@
+{
+  "platform": "CSE-MTECHLAB-06",
+  "processor": "Intel64 Family 6 Model 183 Stepping 1, GenuineIntel",
+  "architecture": "AMD64",
+  "os": "Windows 11",
+  "kernel": "10.0.26200",
+  "cpu_cores": 32,
+  "ram_mb": null,
+  "openssl_version": "OpenSSL 4.0.2 25 Aug 2026 (Library: OpenSSL 4.0.2 25 Aug 2026)",
+  "compiler": "",
+  "cpu_governor": "",
+  "cpu_freq_khz": "",
+  "temperature": "",
+  "device_model": "CSE-MTECHLAB-06",
+  "timestamp_utc": "2026-11-27T07:05:53.121120+00:00"
+}

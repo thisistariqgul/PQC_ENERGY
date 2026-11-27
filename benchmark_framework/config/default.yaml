@@ -1,0 +1,71 @@
+# Default experiment configuration for Pi 5 / Jetson Nano PQC energy study.
+# Existing legacy scripts and CSVs are untouched; this framework writes to results_v2/.
+
+openssl_min_version: "3.5.0"
+message_bytes: 1024
+warmup_batches: 2
+batches: 30
+ops_per_batch: 20
+baseline_seconds: 5.0
+power_sample_interval: 0.1
+outlier_z_threshold: 3.0
+confidence_level: 0.95
+
+# Smoke / local dry-run overrides (use --profile smoke)
+profiles:
+  smoke:
+    warmup_batches: 1
+    batches: 2
+    ops_per_batch: 3
+    baseline_seconds: 1.0
+  device_full:
+    warmup_batches: 2
+    batches: 30
+    ops_per_batch: 20
+    baseline_seconds: 5.0
+
+algorithms:
+  ml_kem:
+    - ML-KEM-512
+    - ML-KEM-768
+    - ML-KEM-1024
+  ml_dsa:
+    - ML-DSA-44
+    - ML-DSA-65
+    - ML-DSA-87
+  slh_dsa:
+    - SLH-DSA-SHA2-128s
+    - SLH-DSA-SHA2-128f
+    - SLH-DSA-SHAKE-128s
+    - SLH-DSA-SHA2-192s
+    - SLH-DSA-SHA2-192f
+    - SLH-DSA-SHAKE-192s
+    - SLH-DSA-SHA2-256s
+    - SLH-DSA-SHA2-256f
+    - SLH-DSA-SHAKE-256s
+  rsa:
+    - RSA-2048
+    - RSA-3072
+  ecdsa:
+    - ECDSA-P-256
+  ecdh:
+    - ECDH-P-256
+  x25519:
+    - X25519
+
+operations:
+  ml_kem: [key_generation, encapsulation, decapsulation]
+  ml_dsa: [key_generation, signing, verification]
+  slh_dsa: [key_generation, signing, verification]
+  rsa: [key_generation, signing, verification]
+  ecdsa: [key_generation, signing, verification]
+  ecdh: [key_generation, key_agreement]
+  x25519: [key_generation, key_agreement]
+
+primary_platforms:
+  - raspberry_pi_5
+  - jetson_nano
+
+measurement_method_note: >
+  Software telemetry via power_monitor.py (Pi5 PMIC / Jetson INA3221 or tegrastats /
+  RAPL / TDP×util fallback). Not a calibrated inline USB wattmeter.

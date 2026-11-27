@@ -1,0 +1,16 @@
+2026-11-27 12:35:43,949 INFO Inventory saved E:\pqc_energy\results_v2\logs\20261127_123543_smoke_inventory.json
+2026-11-27 12:35:43,949 INFO OpenSSL: OpenSSL 4.0.2 25 Aug 2026 (Library: OpenSSL 4.0.2 25 Aug 2026)
+2026-11-27 12:35:43,949 INFO Measuring idle baseline for 1.0s ...
+2026-11-27 12:35:45,092 INFO Power source: CPU estimate (Intel(R) Core(TM) i9-14900, 65W TDP x utilization) method=software_estimate_tdp_x_util idle=7.919154014155126
+2026-11-27 12:35:45,092 INFO Targets: 3
+2026-11-27 12:35:45,211 INFO warmup ML-KEM-768 key_generation batch 1
+2026-11-27 12:35:45,272 INFO done ML-KEM-768 key_generation batch 1/2 time=0.05991729997913353 energy=-0.12232203064126397
+2026-11-27 12:35:45,333 INFO done ML-KEM-768 key_generation batch 2/2 time=0.059721300000092015 energy=0.43895462500909754
+2026-11-27 12:35:45,439 INFO warmup ML-KEM-768 encapsulation batch 1
+2026-11-27 12:35:45,471 INFO done ML-KEM-768 encapsulation batch 1/2 time=0.030529799987562 energy=0.15403458168871922
+2026-11-27 12:35:45,501 INFO done ML-KEM-768 encapsulation batch 2/2 time=0.029181399993831292 energy=0.4842138958551001
+2026-11-27 12:35:45,567 INFO warmup ML-KEM-768 decapsulation batch 1
+2026-11-27 12:35:45,590 INFO done ML-KEM-768 decapsulation batch 1/2 time=0.023157899995567277 energy=0.2954052891177904
+2026-11-27 12:35:45,615 INFO done ML-KEM-768 decapsulation batch 2/2 time=0.023257499997271225 energy=0.13081056234097876
+2026-11-27 12:35:45,619 INFO Raw: E:\pqc_energy\results_v2\raw\CSE-MTECHLAB-06_20261127_123543_smoke.csv
+2026-11-27 12:35:45,619 INFO Processed: E:\pqc_energy\results_v2\processed\CSE-MTECHLAB-06_20261127_123543_smoke_summary.csv

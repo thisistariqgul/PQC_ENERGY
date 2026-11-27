@@ -84,14 +84,29 @@ MACHINE_LABELS = {
     'pi3':            'Pi 3',
     'pi4':            'Pi 4',
     'pi5':            'Pi 5',
+    'jetsonnano':     'Jetson\nNano',
     'CSE-MTECHLAB-06':'Lab PC\ni9-14900',
     'MacBookAir':     'MacBook Air',
     'Thinkpad-Intel': 'ThinkPad\nIntel',
     'Thinkpad-AMD':   'ThinkPad\nAMD',
 }
 
-PI_MACHINES = ['pi1', 'pizero', 'pi2', 'pi2b', 'pizero2', 'pi3', 'pi4', 'pi5', 'CSE-MTECHLAB-06']
-ENERGY_MACHINES = ['pizero', 'pi1', 'pi2', 'pi2b', 'pizero2', 'pi3', 'pi4', 'pi5', 'CSE-MTECHLAB-06']
+MACHINE_ORDER = [
+    'pi1', 'pizero', 'pi2', 'pi2b', 'pizero2', 'pi3', 'pi4', 'pi5',
+    'jetsonnano', 'CSE-MTECHLAB-06',
+]
+
+
+def machines_in(results):
+    """Machines that appear in the CSV, in a stable display order."""
+    present = {row['machine'] for row in results if row.get('machine')}
+    ordered = [name for name in MACHINE_ORDER if name in present]
+    ordered.extend(sorted(present - set(ordered)))
+    return ordered
+
+
+def machine_label(name):
+    return MACHINE_LABELS.get(name, name)
 
 
 def _bar_positions(n_groups, n_bars, bar_width=0.15, gap=0.05):
@@ -125,7 +140,7 @@ def _lookup(results, method, submethod, machines, algorithms, field):
 
 def chart_01_signing_energy_log():
     results = load_results_csv()
-    machines_order = PI_MACHINES
+    machines_order = machines_in(results)
     algos_order = [
         'ECDSA P-256',
         'ML-DSA-44',
@@ -157,7 +172,7 @@ def chart_01_signing_energy_log():
 
     ax.set_yscale('log')
     ax.set_xticks(centres)
-    ax.set_xticklabels([MACHINE_LABELS[m] for m in machines_order], fontsize=10)
+    ax.set_xticklabels([machine_label(m) for m in machines_order], fontsize=10)
     ax.set_xlabel('Machine', fontsize=12)
     ax.set_ylabel('Joules per iteration (log scale)', fontsize=12)
     ax.set_title('Signing Energy Cost per Iteration by Machine (Log Scale)', fontsize=13)
@@ -175,7 +190,7 @@ def chart_01_signing_energy_log():
 def chart_03_kem_feasibility_time():
     results = load_results_csv()
 
-    machines_order = PI_MACHINES
+    machines_order = machines_in(results)
     algos_order = ['ECDH P-256', 'X25519', 'ML-KEM-512', 'ML-KEM-768', 'ML-KEM-1024']
     lookup = _lookup(results, 'key generation', '', machines_order, algos_order, 'time per iteration')
 
@@ -193,7 +208,7 @@ def chart_03_kem_feasibility_time():
                color=colours[idx], edgecolor='white', linewidth=0.5)
 
     ax.set_xticks(centres)
-    ax.set_xticklabels([MACHINE_LABELS[m] for m in machines_order], fontsize=10)
+    ax.set_xticklabels([machine_label(m) for m in machines_order], fontsize=10)
     ax.set_xlabel('Machine', fontsize=12)
     ax.set_ylabel('Time per iteration (seconds)', fontsize=12)
     ax.set_title('Key Generation Time per Iteration — Classical vs PQC KEMs', fontsize=13)
@@ -214,10 +229,11 @@ def chart_07_mlkem_energy_efficiency():
     Joules = joules_per_iteration x 100.
     """
 
-    machines_order = ENERGY_MACHINES
-    display_names = [MACHINE_LABELS[m] for m in machines_order]
+    results = load_results_csv()
+    machines_order = machines_in(results)
+    display_names = [machine_label(m) for m in machines_order]
     lookup = _lookup(
-        load_results_csv(), 'key generation', '',
+        results, 'key generation', '',
         machines_order, ['ML-KEM-768'], 'joules per iteration'
     )
     joules_values = [lookup.get(m, {}).get('ML-KEM-768', 0) * 100 for m in machines_order]
@@ -264,10 +280,11 @@ def chart_08_slh_dsa_energy_efficiency():
     Joules = joules_per_iteration x 100 (extrapolated where only 10 iters run).
     """
 
-    machines_order = ENERGY_MACHINES
-    display_names = [MACHINE_LABELS[m] for m in machines_order]
+    results = load_results_csv()
+    machines_order = machines_in(results)
+    display_names = [machine_label(m) for m in machines_order]
     lookup = _lookup(
-        load_results_csv(), 'signatures', 'signing',
+        results, 'signatures', 'signing',
         machines_order, ['SLH-DSA-SHAKE-192s'], 'joules per iteration'
     )
     joules_values = [lookup.get(m, {}).get('SLH-DSA-SHAKE-192s', 0) * 100 for m in machines_order]

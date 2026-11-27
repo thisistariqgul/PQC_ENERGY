@@ -1,0 +1,16 @@
+2026-11-27 12:35:45,793 INFO Inventory saved E:\pqc_energy\results_v2\logs\20261127_123545_smoke_inventory.json
+2026-11-27 12:35:45,793 INFO OpenSSL: OpenSSL 4.0.2 25 Aug 2026 (Library: OpenSSL 4.0.2 25 Aug 2026)
+2026-11-27 12:35:45,793 INFO Measuring idle baseline for 1.0s ...
+2026-11-27 12:35:46,948 INFO Power source: CPU estimate (Intel(R) Core(TM) i9-14900, 65W TDP x utilization) method=software_estimate_tdp_x_util idle=3.997711905528699
+2026-11-27 12:35:46,949 INFO Targets: 3
+2026-11-27 12:35:47,131 INFO warmup RSA-2048 key_generation batch 1
+2026-11-27 12:35:47,288 INFO done RSA-2048 key_generation batch 1/2 time=0.1565709999995306 energy=1.2316995678543619
+2026-11-27 12:35:47,428 INFO done RSA-2048 key_generation batch 2/2 time=0.13847720000194386 energy=0.9316190548761509
+2026-11-27 12:35:47,524 INFO warmup RSA-2048 signing batch 1
+2026-11-27 12:35:47,557 INFO done RSA-2048 signing batch 1/2 time=0.03202680000686087 energy=0.3311366956162709
+2026-11-27 12:35:47,588 INFO done RSA-2048 signing batch 2/2 time=0.030119900009594858 energy=0.6907638318162711
+2026-11-27 12:35:47,677 INFO warmup RSA-2048 verification batch 1
+2026-11-27 12:35:47,702 INFO done RSA-2048 verification batch 1/2 time=0.023952799994731322 energy=0.292374140569435
+2026-11-27 12:35:47,726 INFO done RSA-2048 verification batch 2/2 time=0.023307600000407547 energy=0.19839945195299805
+2026-11-27 12:35:47,731 INFO Raw: E:\pqc_energy\results_v2\raw\CSE-MTECHLAB-06_20261127_123545_smoke.csv
+2026-11-27 12:35:47,731 INFO Processed: E:\pqc_energy\results_v2\processed\CSE-MTECHLAB-06_20261127_123545_smoke_summary.csv
