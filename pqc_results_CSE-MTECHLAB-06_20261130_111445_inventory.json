@@ -1,0 +1,21 @@
+{
+  "platform": "CSE-MTECHLAB-06",
+  "device_model": "CSE-MTECHLAB-06",
+  "processor": "Intel64 Family 6 Model 183 Stepping 1, GenuineIntel",
+  "architecture": "AMD64",
+  "os": "Windows 11",
+  "openssl_version": "OpenSSL 4.0.2 25 Aug 2026 (Library: OpenSSL 4.0.2 25 Aug 2026)",
+  "power_source": "CPU estimate (Intel(R) Core(TM) i9-14900, 65W TDP x utilization)",
+  "args": {
+    "smoke": false,
+    "warmup": 2,
+    "batches": 30,
+    "ops": 20,
+    "baseline_seconds": 5.0,
+    "sample_interval": 0.1,
+    "out": null,
+    "family": null,
+    "algorithm": null,
+    "list": false
+  }
+}
