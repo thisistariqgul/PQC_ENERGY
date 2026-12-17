@@ -122,16 +122,75 @@ def write_message(path: str, nbytes: int = MESSAGE_BYTES) -> None:
 
 # ============================= OpenSSL =====================================
 
+def _openssl_version_tuple(binary: str) -> Optional[Tuple[int, int, int]]:
+    try:
+        text = subprocess.check_output(
+            [binary, "version"], text=True, stderr=subprocess.STDOUT, timeout=10
+        )
+    except Exception:
+        return None
+    m = re.search(r"OpenSSL\s+(\d+)\.(\d+)\.(\d+)", text) or re.search(
+        r"(\d+)\.(\d+)\.(\d+)", text
+    )
+    if not m:
+        return None
+    return tuple(int(x) for x in m.groups())  # type: ignore[return-value]
+
+
+def find_openssl_binary() -> str:
+    """Prefer PATH openssl if >= 3.5; otherwise use side-by-side Jetson install."""
+    candidates: List[str] = []
+    which = shutil.which("openssl")
+    if which:
+        candidates.append(which)
+    for extra in (
+        "/usr/local/ssl/bin/openssl",
+        "/usr/local/openssl/bin/openssl",
+        "/opt/openssl/bin/openssl",
+    ):
+        if os.path.isfile(extra) and os.access(extra, os.X_OK):
+            candidates.append(extra)
+    seen = set()
+    for path in candidates:
+        if path in seen:
+            continue
+        seen.add(path)
+        ver = _openssl_version_tuple(path)
+        if ver is not None and ver >= MIN_OPENSSL:
+            return path
+    return which or "openssl"
+
+
+def openssl_env_for(binary: str) -> Dict[str, str]:
+    env = os.environ.copy()
+    bindir = os.path.dirname(os.path.abspath(binary))
+    prefix = os.path.dirname(bindir)
+    lib_dirs = [
+        os.path.join(prefix, "lib"),
+        os.path.join(prefix, "lib64"),
+    ]
+    existing = env.get("LD_LIBRARY_PATH", "")
+    extra = ":".join(d for d in lib_dirs if os.path.isdir(d))
+    if extra:
+        env["LD_LIBRARY_PATH"] = extra + (":" + existing if existing else "")
+    return env
+
+
 class OpenSSL:
     def __init__(self, binary: Optional[str] = None):
-        self.binary = binary or shutil.which("openssl") or "openssl"
+        self.binary = binary or find_openssl_binary()
+        self.env = openssl_env_for(self.binary)
         self.version_string = self._version()
         self._require_min()
 
     def _version(self) -> str:
         try:
             return subprocess.check_output(
-                [self.binary, "version"], text=True, stderr=subprocess.STDOUT, timeout=10
+                [self.binary, "version"],
+                text=True,
+                stderr=subprocess.STDOUT,
+                timeout=10,
+                env=self.env,
             ).strip()
         except Exception as exc:
             raise BenchError(f"Cannot run openssl: {exc}") from exc
@@ -152,7 +211,12 @@ class OpenSSL:
     def run(self, args: List[str], timeout: int = 600) -> None:
         cmd = [self.binary, *args]
         proc = subprocess.run(
-            cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=timeout
+            cmd,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            timeout=timeout,
+            env=self.env,
         )
         if proc.returncode != 0:
             err = (proc.stderr or proc.stdout or "").strip()
@@ -636,7 +700,7 @@ def append_row(path: str, row: Dict[str, Any]) -> None:
 def run_suite(args: argparse.Namespace) -> int:
     openssl = OpenSSL()
     inv = collect_inventory(openssl.version_string)
-    log(f"OpenSSL: {openssl.version_string}")
+    log(f"OpenSSL: {openssl.binary}  ({openssl.version_string})")
     log(f"Platform: {inv['platform']} ({inv['device_model']})")
     if _pm is None:
         log("NOTE: power_monitor.py not found beside this script; using built-in fallback.")

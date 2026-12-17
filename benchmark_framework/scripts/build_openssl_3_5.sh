@@ -1,6 +1,12 @@
 #!/usr/bin/env bash
 # Build OpenSSL 3.5.x from source (needed on Jetson Nano / older Pi images).
+# Jetson Nano users should prefer: ../../install_openssl_35_jetson.sh
 set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+if [[ -x "$ROOT/install_openssl_35_jetson.sh" ]]; then
+  exec "$ROOT/install_openssl_35_jetson.sh"
+fi
+
 VERSION="${OPENSSL_VERSION:-3.5.0}"
 PREFIX="${OPENSSL_PREFIX:-/usr/local/ssl}"
 WORKDIR="${TMPDIR:-/tmp}/openssl-build"
