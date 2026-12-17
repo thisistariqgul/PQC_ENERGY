@@ -1,18 +1,16 @@
 #!/usr/bin/env python3
 """
-pqc_full_benchmark.py — single-file PQC energy/timing suite for Pi 5 & Jetson Nano.
+pqc_full_benchmark.py — FINAL single-file PQC energy/timing suite.
 
-Copy this file (and optionally power_monitor.py in the same folder) to the device.
-Requires OpenSSL >= 3.5 with ML-KEM / ML-DSA / SLH-DSA.
-
-  # Full publication run (default: 2 warm-up + 30 batches × 20 ops)
+Copy this one file to Raspberry Pi 5 or Jetson Nano and run:
   python3 pqc_full_benchmark.py
 
-  # Quick check
-  python3 pqc_full_benchmark.py --smoke
+It installs missing Linux packages and OpenSSL 3.5 (side-by-side; system OpenSSL is kept),
+then runs every operation and writes a CSV.
 
-  # Custom output path
+  python3 pqc_full_benchmark.py --smoke
   python3 pqc_full_benchmark.py --out results_pi5.csv
+  python3 pqc_full_benchmark.py --skip-install
 
 Operations covered:
   ML-KEM-{512,768,1024}: key_generation, encapsulation, decapsulation
@@ -36,9 +34,11 @@ import re
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import threading
 import time
+import urllib.request
 from datetime import datetime, timezone
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
@@ -56,6 +56,8 @@ except ImportError:
 
 
 MIN_OPENSSL = (3, 5, 0)
+OPENSSL_INSTALL_VERSION = os.environ.get("OPENSSL_VERSION", "3.5.0")
+OPENSSL_PREFIX = os.environ.get("OPENSSL_PREFIX", "/usr/local/ssl")
 MESSAGE_BYTES = 1024
 
 ALGORITHMS: List[Tuple[str, str, List[str]]] = [
@@ -118,6 +120,154 @@ def write_message(path: str, nbytes: int = MESSAGE_BYTES) -> None:
     data = (b"PQC-ENERGY-BENCH-" * ((nbytes // 16) + 1))[:nbytes]
     with open(path, "wb") as f:
         f.write(data)
+
+
+# ============================= auto-install ================================
+
+def _run(cmd: List[str], timeout: Optional[int] = None) -> subprocess.CompletedProcess:
+    log("+ " + " ".join(cmd))
+    return subprocess.run(cmd, check=False, timeout=timeout)
+
+
+def _sudo(cmd: List[str], timeout: Optional[int] = None) -> None:
+    is_root = hasattr(os, "geteuid") and os.geteuid() == 0
+    full = cmd if is_root else ["sudo", *cmd]
+    env = os.environ.copy()
+    env["DEBIAN_FRONTEND"] = "noninteractive"
+    log("+ " + " ".join(full))
+    proc = subprocess.run(full, check=False, timeout=timeout, env=env)
+    if proc.returncode != 0:
+        raise BenchError(f"Command failed ({proc.returncode}): {' '.join(full)}")
+
+
+def have_openssl_35() -> bool:
+    for path in openssl_candidates():
+        ver = _openssl_version_tuple(path)
+        if ver is not None and ver >= MIN_OPENSSL:
+            return True
+    return False
+
+
+def linux_make_jobs() -> str:
+    env = os.environ.get("MAKE_JOBS")
+    if env:
+        return env
+    try:
+        with open("/proc/meminfo", encoding="utf-8") as f:
+            for line in f:
+                if line.startswith("MemTotal:"):
+                    kb = int(line.split()[1])
+                    return "1" if kb < 2_500_000 else "2"
+    except Exception:
+        pass
+    return "2"
+
+
+def install_linux_packages() -> None:
+    if not shutil.which("apt-get"):
+        log("No apt-get; skipping OS package install.")
+        return
+    log("Installing build packages (system OpenSSL stays installed)...")
+    env = os.environ.copy()
+    env["DEBIAN_FRONTEND"] = "noninteractive"
+    update = ["apt-get", "update"]
+    if not (hasattr(os, "geteuid") and os.geteuid() == 0):
+        update = ["sudo", *update]
+    log("+ " + " ".join(update))
+    if subprocess.run(update, env=env).returncode != 0:
+        raise BenchError("apt-get update failed (need sudo).")
+    _sudo(
+        [
+            "apt-get", "install", "-y",
+            "python3", "python3-pip", "build-essential", "wget", "curl",
+            "perl", "zlib1g-dev", "ca-certificates", "tar", "gzip",
+        ]
+    )
+
+
+def download_file(url: str, dest: str) -> None:
+    log(f"Downloading {url}")
+    urllib.request.urlretrieve(url, dest)
+
+
+def install_openssl_35() -> None:
+    prefix_bin = os.path.join(OPENSSL_PREFIX, "bin", "openssl")
+    if os.path.isfile(prefix_bin):
+        ver = _openssl_version_tuple(prefix_bin)
+        if ver is not None and ver >= MIN_OPENSSL:
+            log(f"OpenSSL 3.5+ already at {prefix_bin}")
+            return
+
+    log(
+        f"OpenSSL 3.5 not found. Building {OPENSSL_INSTALL_VERSION} into {OPENSSL_PREFIX}. "
+        "System OpenSSL is not removed. This can take 15–40 minutes."
+    )
+    work = os.path.join(tempfile.gettempdir(), "openssl-build")
+    os.makedirs(work, exist_ok=True)
+    tarball = os.path.join(work, f"openssl-{OPENSSL_INSTALL_VERSION}.tar.gz")
+    src = os.path.join(work, f"openssl-{OPENSSL_INSTALL_VERSION}")
+    url = f"https://www.openssl.org/source/openssl-{OPENSSL_INSTALL_VERSION}.tar.gz"
+    if not os.path.isfile(tarball):
+        download_file(url, tarball)
+    if os.path.isdir(src):
+        shutil.rmtree(src, ignore_errors=True)
+    with tarfile.open(tarball, "r:gz") as tar:
+        try:
+            tar.extractall(work, filter="data")
+        except TypeError:
+            tar.extractall(work)
+
+    jobs = linux_make_jobs()
+    cwd = os.getcwd()
+    try:
+        os.chdir(src)
+        if _run(["./config", f"--prefix={OPENSSL_PREFIX}", f"--openssldir={OPENSSL_PREFIX}", "shared", "zlib"]).returncode != 0:
+            raise BenchError("OpenSSL ./config failed")
+        if _run(["make", f"-j{jobs}"]).returncode != 0:
+            raise BenchError("OpenSSL make failed (try MAKE_JOBS=1 if RAM is low)")
+        _sudo(["make", "install"])
+    finally:
+        os.chdir(cwd)
+
+    conf = "/etc/ld.so.conf.d/openssl-3.5.conf"
+    try:
+        _sudo(["bash", "-lc", f"echo {OPENSSL_PREFIX}/lib > {conf}; echo {OPENSSL_PREFIX}/lib64 >> {conf}; ldconfig || true"])
+    except Exception as exc:
+        log(f"ldconfig note: {exc}")
+
+    env_file = os.path.expanduser("~/openssl35_env.sh")
+    with open(env_file, "w", encoding="utf-8") as f:
+        f.write(
+            f"export PATH={OPENSSL_PREFIX}/bin:$PATH\n"
+            f"export LD_LIBRARY_PATH={OPENSSL_PREFIX}/lib:{OPENSSL_PREFIX}/lib64:$LD_LIBRARY_PATH\n"
+        )
+    os.environ["PATH"] = os.path.join(OPENSSL_PREFIX, "bin") + os.pathsep + os.environ.get("PATH", "")
+    os.environ["LD_LIBRARY_PATH"] = (
+        f"{OPENSSL_PREFIX}/lib:{OPENSSL_PREFIX}/lib64:" + os.environ.get("LD_LIBRARY_PATH", "")
+    )
+
+    ver_text = _openssl_version_text(prefix_bin)
+    if not ver_text or (_openssl_version_tuple(prefix_bin) or (0, 0, 0)) < MIN_OPENSSL:
+        raise BenchError(f"OpenSSL install finished but {prefix_bin} is not 3.5+: {ver_text}")
+    log(f"Installed {prefix_bin}: {ver_text}")
+
+
+def ensure_dependencies(skip_install: bool = False) -> None:
+    if skip_install:
+        log("Skipping auto-install (--skip-install).")
+        return
+    if have_openssl_35():
+        log("OpenSSL 3.5+ already available. Keeping existing install.")
+        return
+    if platform.system() != "Linux":
+        raise BenchError(
+            "OpenSSL 3.5+ is required. On this OS install OpenSSL 3.5+ yourself, then re-run."
+        )
+    log("Device OpenSSL is below 3.5 (for example 3.0.13). Installing dependencies in this script...")
+    install_linux_packages()
+    install_openssl_35()
+    if not have_openssl_35():
+        raise BenchError("Dependencies installed but OpenSSL 3.5+ still not found.")
 
 
 # ============================= OpenSSL =====================================
@@ -877,6 +1027,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--family", default=None, help="ml_kem|ml_dsa|slh_dsa|rsa|ecdsa|ecdh|x25519")
     p.add_argument("--algorithm", default=None, help="e.g. ML-KEM-768")
     p.add_argument("--list", action="store_true", help="List all targets and exit")
+    p.add_argument("--skip-install", action="store_true", help="Do not auto-install OpenSSL/packages")
     return p
 
 
@@ -904,6 +1055,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         )
 
     try:
+        ensure_dependencies(skip_install=args.skip_install)
         return run_suite(args)
     except BenchError as exc:
         log(f"ERROR: {exc}")
