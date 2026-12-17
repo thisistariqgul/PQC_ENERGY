@@ -122,12 +122,42 @@ def write_message(path: str, nbytes: int = MESSAGE_BYTES) -> None:
 
 # ============================= OpenSSL =====================================
 
-def _openssl_version_tuple(binary: str) -> Optional[Tuple[int, int, int]]:
+def openssl_env_for(binary: str) -> Dict[str, str]:
+    env = os.environ.copy()
+    bindir = os.path.dirname(os.path.abspath(binary))
+    prefix = os.path.dirname(bindir)
+    lib_dirs = [
+        os.path.join(prefix, "lib"),
+        os.path.join(prefix, "lib64"),
+        os.path.join(prefix, "lib", "aarch64-linux-gnu"),
+        os.path.join(prefix, "lib", "arm-linux-gnueabihf"),
+    ]
+    existing = env.get("LD_LIBRARY_PATH", "")
+    extra = ":".join(d for d in lib_dirs if os.path.isdir(d))
+    if extra:
+        env["LD_LIBRARY_PATH"] = extra + (":" + existing if existing else "")
+    # Also prepend so this openssl is used if child tools call `openssl`.
+    env["PATH"] = bindir + os.pathsep + env.get("PATH", "")
+    return env
+
+
+def _openssl_version_text(binary: str) -> Optional[str]:
+    env = openssl_env_for(binary) if os.path.isabs(binary) or os.path.sep in binary else os.environ.copy()
     try:
-        text = subprocess.check_output(
-            [binary, "version"], text=True, stderr=subprocess.STDOUT, timeout=10
-        )
+        return subprocess.check_output(
+            [binary, "version"],
+            text=True,
+            stderr=subprocess.STDOUT,
+            timeout=10,
+            env=env,
+        ).strip()
     except Exception:
+        return None
+
+
+def _openssl_version_tuple(binary: str) -> Optional[Tuple[int, int, int]]:
+    text = _openssl_version_text(binary)
+    if not text:
         return None
     m = re.search(r"OpenSSL\s+(\d+)\.(\d+)\.(\d+)", text) or re.search(
         r"(\d+)\.(\d+)\.(\d+)", text
@@ -137,43 +167,40 @@ def _openssl_version_tuple(binary: str) -> Optional[Tuple[int, int, int]]:
     return tuple(int(x) for x in m.groups())  # type: ignore[return-value]
 
 
-def find_openssl_binary() -> str:
-    """Prefer PATH openssl if >= 3.5; otherwise use side-by-side Jetson install."""
+def openssl_candidates() -> List[str]:
     candidates: List[str] = []
     which = shutil.which("openssl")
     if which:
         candidates.append(which)
+    home = os.path.expanduser("~")
     for extra in (
         "/usr/local/ssl/bin/openssl",
         "/usr/local/openssl/bin/openssl",
         "/opt/openssl/bin/openssl",
+        os.path.join(home, "openssl", "bin", "openssl"),
+        os.path.join(home, ".local", "ssl", "bin", "openssl"),
+        "/usr/local/bin/openssl",
     ):
-        if os.path.isfile(extra) and os.access(extra, os.X_OK):
+        if extra and os.path.isfile(extra):
             candidates.append(extra)
     seen = set()
+    ordered: List[str] = []
     for path in candidates:
         if path in seen:
             continue
         seen.add(path)
+        ordered.append(path)
+    return ordered
+
+
+def find_openssl_binary() -> str:
+    """Use the first OpenSSL >= 3.5, including a side-by-side /usr/local/ssl install."""
+    for path in openssl_candidates():
         ver = _openssl_version_tuple(path)
         if ver is not None and ver >= MIN_OPENSSL:
             return path
+    which = shutil.which("openssl")
     return which or "openssl"
-
-
-def openssl_env_for(binary: str) -> Dict[str, str]:
-    env = os.environ.copy()
-    bindir = os.path.dirname(os.path.abspath(binary))
-    prefix = os.path.dirname(bindir)
-    lib_dirs = [
-        os.path.join(prefix, "lib"),
-        os.path.join(prefix, "lib64"),
-    ]
-    existing = env.get("LD_LIBRARY_PATH", "")
-    extra = ":".join(d for d in lib_dirs if os.path.isdir(d))
-    if extra:
-        env["LD_LIBRARY_PATH"] = extra + (":" + existing if existing else "")
-    return env
 
 
 class OpenSSL:
@@ -203,9 +230,17 @@ class OpenSSL:
             raise BenchError(f"Unrecognised OpenSSL version: {self.version_string}")
         have = tuple(int(x) for x in m.groups())
         if have < MIN_OPENSSL:
+            probed = []
+            for path in openssl_candidates():
+                probed.append(f"  {path}: {_openssl_version_text(path) or 'not runnable'}")
+            detail = "\n".join(probed) if probed else "  (no openssl binaries found)"
             raise BenchError(
-                f"{self.version_string} is below required OpenSSL 3.5+. "
-                "Install OpenSSL 3.5+ before timing PQC (especially on Jetson)."
+                f"{self.version_string} is below required OpenSSL 3.5+.\n"
+                f"Probed:\n{detail}\n"
+                "Keep the system OpenSSL. Install 3.5 side-by-side, then re-run:\n"
+                "  chmod +x install_openssl_35.sh\n"
+                "  ./install_openssl_35.sh\n"
+                "  python3 pqc_full_benchmark.py --out results.csv"
             )
 
     def run(self, args: List[str], timeout: int = 600) -> None:
